@@ -1,0 +1,36 @@
+# /opt/2k4n/compose.yaml — image is built on the server from ./app (the uploaded release).
+# No host ports: reachable only through Traefik on the external `coolify` network,
+# so X-Forwarded-For always comes from Traefik.
+services:
+  2k4n:
+    build: ./app
+    image: 2k4n:current
+    container_name: 2k4n
+    user: "1000:1000"
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "4300"
+    networks:
+      - coolify
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4300/2k4n/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+networks:
+  coolify:
+    external: true
