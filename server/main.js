@@ -1,7 +1,7 @@
 import path from 'node:path'
 import { createApp } from './app.js'
 
-const port = Number(process.env.PORT ?? 4190)
+const port = Number(process.env.PORT ?? 4300)
 const distDir = path.resolve(process.cwd(), process.env.DIST_DIR ?? './dist')
 
 const app = createApp({ distDir })

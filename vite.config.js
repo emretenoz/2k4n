@@ -20,7 +20,7 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/2k4n/socket.io': { target: 'http://localhost:4190', ws: true },
+      '/2k4n/socket.io': { target: 'http://localhost:4300', ws: true },
     },
   },
 })
