@@ -1,0 +1,47 @@
+# /opt/2k4n/compose.yaml — image is built on the server from ./app (the uploaded release).
+# No host ports: reachable only through Traefik on the external `coolify` network,
+# so X-Forwarded-For always comes from Traefik.
+# bootstrap.sh builds with `up -d --build`; deploy.sh builds 2k4n:next itself, retags it to
+# 2k4n:current and runs `up -d --no-build`.
+name: 2k4n
+services:
+  2k4n:
+    build: ./app
+    image: 2k4n:current
+    container_name: 2k4n
+    user: "1000:1000"
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      PORT: "4300"
+      # Heap cap below mem_limit: a runaway 2k4n OOMs itself, not the shared VPS. Set here, not in
+      # the Dockerfile, so local runs are unaffected.
+      NODE_OPTIONS: "--max-old-space-size=192"
+    # Headroom above the heap for native memory and the healthcheck's short-lived node process.
+    mem_limit: 320m
+    memswap_limit: 320m
+    cpus: 0.5
+    pids_limit: 128
+    networks:
+      - coolify
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:4300/2k4n/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      start_period: 10s
+      retries: 3
+networks:
+  coolify:
+    external: true

@@ -1,0 +1,25 @@
+http:
+  routers:
+    twok4n-http:
+      rule: "Host(`etenoz.com`) && (Path(`/2k4n`) || PathPrefix(`/2k4n/`))"
+      priority: 100
+      entryPoints: [http]
+      middlewares: [twok4n-https-redirect]
+      service: twok4n-app
+    twok4n-https:
+      rule: "Host(`etenoz.com`) && (Path(`/2k4n`) || PathPrefix(`/2k4n/`))"
+      priority: 100
+      entryPoints: [https]
+      service: twok4n-app
+      tls:
+        certResolver: letsencrypt
+  middlewares:
+    twok4n-https-redirect:
+      redirectScheme:
+        scheme: https
+        permanent: true
+  services:
+    twok4n-app:
+      loadBalancer:
+        servers:
+          - url: "http://2k4n:4300"
