@@ -4,6 +4,7 @@ import { Button } from '../ui/Button.jsx'
 import { Card } from '../ui/Card.jsx'
 import { MAX_PLAYERS, PlayerList } from './PlayerList.jsx'
 import { useModeration } from './Moderation.jsx'
+import { canStart } from '../net/lobbyRules.js'
 
 const SECONDS = [30, 60, 90]
 
@@ -81,7 +82,8 @@ function HostControls({ view, actions, mod }) {
   const hintId = useId()
   const [pendingSec, setPendingSec] = useState(null)
   const [starting, setStarting] = useState(false)
-  const tooFew = view.players.length < 2
+  // Mirrors the server: only connected players count toward the minimum.
+  const tooFew = !canStart(view.players)
   const seconds = pendingSec ?? view.settings.roundSeconds
 
   const changeSeconds = async (s) => {
