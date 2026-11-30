@@ -1,4 +1,4 @@
-import { PROFANITY_ROOTS, ALLOW } from './profanity-words.js'
+import { PROFANITY_ROOTS, ALLOW, DOTTED_ROOTS, WHOLE_WORDS } from './profanity-words.js'
 
 const LEET = { '@': 'a', '4': 'a', '1': 'i', '!': 'i', '0': 'o', '3': 'e', '5': 's', '$': 's', '7': 't' }
 const FOLD = { 'ş': 's', 'ç': 'c', 'ğ': 'g', 'ö': 'o', 'ü': 'u', 'ı': 'i' }
@@ -20,9 +20,14 @@ export function foldForMatch(s) {
 const ROOTS = PROFANITY_ROOTS.map(foldForMatch)
 const ALLOWED = ALLOW.map(foldForMatch)
 
+const DOTTED = DOTTED_ROOTS.map(normalizeForFilter)
+const WHOLE = new Set(WHOLE_WORDS.map(normalizeForFilter))
+
+const splitWords = (s) => s.split(/[^\p{L}]+/u).filter(Boolean)
+
 export function containsProfanity(s) {
-  const words = foldForMatch(s).split(/[^\p{L}]+/u).filter(Boolean)
-  return words.some(
-    (w) => !ALLOWED.some((a) => w.startsWith(a)) && ROOTS.some((r) => w.startsWith(r)),
-  )
+  const folded = splitWords(foldForMatch(s))
+  if (folded.some((w) => !ALLOWED.some((a) => w.startsWith(a)) && ROOTS.some((r) => w.startsWith(r)))) return true
+  // İkinci geçiş: katlanmamış metin (noktalı/noktasız i ayrımı korunur).
+  return splitWords(normalizeForFilter(s)).some((w) => WHOLE.has(w) || DOTTED.some((r) => w.startsWith(r)))
 }

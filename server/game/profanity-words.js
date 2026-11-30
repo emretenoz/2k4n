@@ -7,6 +7,8 @@ export const PROFANITY_ROOTS = [
   'siker',
   'orospu',
   'oruspu',
+  'orspu',
+  'orosbu',
   'yarrak',
   'amcık',
   'amına',
@@ -21,6 +23,15 @@ export const PROFANITY_ROOTS = [
   'şerefsiz',
   'boktan',
 ]
+
+// Katlamadan (noktalı i ile) eşleşen kökler: normalizeForFilter çıktısında kelime bununla başlarsa.
+// Noktalı "sik..." asla noktasız "sık..." (sıkış, sıkıcı) ile çakışmaz. ASCII yazanların
+// "sikisti" (sıkıştı) yazması reddedilir; bu kitle için kabul edildi.
+export const DOTTED_ROOTS = ['sikik', 'sikim', 'sikiş', 'sikis', 'sikt', 'sikiy']
+
+// Sadece TAM kelime olarak eşleşenler (katlamadan): kısa olduklarından önek eşleşmesi çok yanlış pozitif verir.
+// "öç" katlanmadığı için "oç" ile karışmaz; "sık" noktasız olduğu için "sik" ile karışmaz.
+export const WHOLE_WORDS = ['sik', 'oç', 'oc', 'aq', 'amq']
 
 // Köklerle başlayan ama masum olan normal kelimeler.
 export const ALLOW = [
