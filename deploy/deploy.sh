@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
-# Yeni sürümü yayınlar: yedek -> app.new yükle -> atomik takas -> compose up -d --build -> doğrula.
+# Yeni sürümü yayınlar: yedek -> app.new yükle -> 2k4n:next derle (canlıya dokunmaz) ->
+# current'ı previous olarak etiketle -> atomik takas -> next'i current yap -> up -d --no-build -> doğrula.
 # Kullanım: deploy/deploy.sh [--dry-run] [--force]
 #   --dry-run  yerel kontroller + build + salt okunur yoklamalar; sunucuya hiçbir şey yazmaz,
 #              çalışacak komutları listeler.
-#   --force    açık lobi varken TTY yoksa da devam eder (lobiler kapanır).
+#   --force    açık lobi (ya da bilinmeyen lobi sayısı) varken TTY yoksa da devam eder (lobiler
+#              kapanır); konteyner healthy değilken de devam eder (düzeltme yayını).
 # İlk kurulum için önce deploy/bootstrap.sh çalıştırılır.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -24,15 +26,18 @@ done
 STAMP=$(date +%Y%m%d-%H%M%S)
 BACKUP="$ROOT/app.yedek-$STAMP"
 SHA=$(git rev-parse --short HEAD)
-UP="docker compose -f $COMPOSE up -d --build"
-ROLLBACK="ssh $HOST 'cd $ROOT && rm -rf app && cp -a app.yedek-$STAMP app && $UP'"
+BUILD="docker build -t 2k4n:next $ROOT/app.new"
+KEEP_PREV="docker tag 2k4n:current 2k4n:previous"
+PROMOTE="docker tag 2k4n:next 2k4n:current"
+UP="docker compose -f $COMPOSE up -d --no-build"
+ROLLBACK="ssh $HOST 'cd $ROOT && test -d app.yedek-$STAMP && rm -rf app && cp -a app.yedek-$STAMP app && docker tag 2k4n:previous 2k4n:current && $UP'"
 
 print_rollback() {
   cat >&2 <<EOF
 
 ##########################################################################
-# GERİ ALMA (bu çalıştırmada alınan yedeği geri koyar ve yeniden kurar).
-#   Sadece YENİ app takas edildikten sonra geçerlidir; hata mesajı canlı sitenin
+# GERİ ALMA (yedek app klasörünü ve 2k4n:previous imajını geri koyar; derleme yok).
+#   Sadece takas yapıldıktan sonra geçerlidir; hata mesajı canlı sitenin
 #   DEĞİŞMEDİĞİNİ söylüyorsa ÇALIŞTIRMA:
 #   $ROLLBACK
 ##########################################################################
@@ -50,6 +55,7 @@ set -e
 root="$1"; backup="$2"; c="$3"; force="$4"
 [ -d "$root/app" ] || { echo "$root/app yok (ilk kurulum için deploy/bootstrap.sh)" >&2; exit 1; }
 [ -f "$root/compose.yaml" ] || { echo "$root/compose.yaml yok" >&2; exit 1; }
+docker image inspect 2k4n:current >/dev/null 2>&1 || { echo "imaj 2k4n:current yok" >&2; exit 1; }
 for leftover in "$root/app.new" "$root/app.old-tmp"; do
   [ ! -e "$leftover" ] || { echo "artık $leftover var; elle incele ve kaldır" >&2; exit 1; }
 done
@@ -62,16 +68,21 @@ if [ "$health" != healthy ]; then
     echo "konteyner $c durumu: $health, healthy değil (düzeltme yayını için --force)" >&2; exit 1
   fi
 else
-  echo "tamam: app var, artık yok, yedek adı boş, konteyner $c healthy"
+  echo "tamam: app ve 2k4n:current var, artık yok, yedek adı boş, konteyner $c healthy"
 fi
 EOF
 
-LOBBIES=$(fetch_lobbies)
+LOBBIES=$(lobby_count)
 if [ "$LOBBIES" = "?" ]; then
-  echo "Not: $SITE/2k4n/health okunamadı (site henüz yayında değil olabilir); açık lobi 0 sayılıyor."
-  LOBBIES=0
+  echo "Açık lobi: BİLİNMİYOR (health hiçbir yoldan okunamadı); açık lobi var sayılıyor."
+  ASK="Açık lobi sayısı bilinmiyor, açık lobiler kapanabilir. Devam? (e/h) "
+elif [ "$LOBBIES" -gt 0 ]; then
+  echo "Açık lobi: $LOBBIES"
+  ASK="$LOBBIES açık lobi kapanacak, devam? (e/h) "
+else
+  echo "Açık lobi: 0"
+  ASK=""
 fi
-echo "Açık lobi: $LOBBIES"
 
 echo
 echo "Yedek klasörü : $BACKUP"
@@ -80,6 +91,7 @@ print_rollback
 
 SWAP_SCRIPT='set -e
 root="$1"
+[ -n "$root" ] || exit 20
 cd "$root" || exit 20
 mv app app.old-tmp || exit 21
 if ! mv app.new app; then
@@ -91,31 +103,35 @@ rm -rf app.old-tmp || exit 24
 echo "takas edildi"'
 
 if [ "$DRY" = 1 ]; then
-  if [ "$LOBBIES" -gt 0 ]; then
-    echo "Gerçek çalıştırmada sorulacak: \"$LOBBIES açık lobi kapanacak, devam? (e/h)\" (TTY yoksa --force gerekir)"
+  if [ -n "$ASK" ]; then
+    echo "Gerçek çalıştırmada sorulacak: \"$ASK\" (TTY yoksa --force gerekir)"
   fi
   say "PROVA: çalışacak sunucu komutları (hiçbir şey yazılmadı)"
   cat <<EOF
 1. ssh $HOST "cp -a $APP $BACKUP && diff -rq $APP $BACKUP"
 2. tar -cf - ${RELEASE_FILES[*]} | ssh $HOST "$(upload_release_cmd "$ROOT/app.new")"
-3. ssh $HOST bash -s -- $ROOT <<'SWAP'
+3. ssh $HOST "$BUILD"
+   (başarısızsa: app.new silinir, canlı site DEĞİŞMEZ, çıkılır)
+4. ssh $HOST "$KEEP_PREV"
+5. ssh $HOST bash -s -- $ROOT <<'SWAP'
 $(printf '%s\n' "$SWAP_SCRIPT" | sed 's/^/   /')
    SWAP
-4. ssh $HOST "$UP"
-5. konteyner healthy bekle; GET $SITE/2k4n/ (200), $SITE/2k4n/health (ok:true),
+6. ssh $HOST "$PROMOTE"
+7. ssh $HOST "$UP"
+8. konteyner healthy bekle; GET $SITE/2k4n/ (200), $SITE/2k4n/health (ok:true),
    $SITE/2k4n/socket.io/?EIO=4&transport=polling (200)
-6. git archive --format=tar HEAD | ssh $HOST "mkdir -p $ROOT/src && cat > $ROOT/src/2k4n-$SHA.tar.part && mv $ROOT/src/2k4n-$SHA.tar.part $ROOT/src/2k4n-$SHA.tar"
+9. git archive --format=tar HEAD | ssh $HOST "mkdir -p $ROOT/src && cat > $ROOT/src/2k4n-$SHA.tar.part && mv $ROOT/src/2k4n-$SHA.tar.part $ROOT/src/2k4n-$SHA.tar"
 EOF
   say "PROVA bitti; sunucuya hiçbir şey yazılmadı."
   exit 0
 fi
 
-if [ "$LOBBIES" -gt 0 ] && [ "$FORCE" != 1 ]; then
+if [ -n "$ASK" ] && [ "$FORCE" != 1 ]; then
   if [ -t 0 ]; then
-    read -r -p "$LOBBIES açık lobi kapanacak, devam? (e/h) " ans
+    read -r -p "$ASK" ans
     case "$ans" in e|E) ;; *) echo "Vazgeçildi; hiçbir şey yazılmadı."; exit 1 ;; esac
   else
-    die "$LOBBIES açık lobi var ve TTY yok; devam için --force ver. Hiçbir şey yazılmadı."
+    die "açık lobi olabilir (sayı: $LOBBIES) ve TTY yok; devam için --force ver. Hiçbir şey yazılmadı."
   fi
 fi
 
@@ -123,6 +139,7 @@ fi
 # Takas betiği çıkış kodları: 20/21 hiçbir şey değişmedi, 22 ikinci mv başarısız ve eski app geri
 # kondu, 23 geri koyma da başarısız (app YOK!), 24 takas tamam ama app.old-tmp silinemedi.
 no_rollback_needed() { echo "Canlı site DEĞİŞMEDİ; geri alma komutu gerekmez." >&2; }
+drop_new() { remote "rm -rf $ROOT/app.new" >/dev/null 2>&1 || echo "$ROOT/app.new silinemedi; elle sil." >&2; }
 
 say "Yedek -> $BACKUP"
 if ! remote "cp -a $APP $BACKUP && diff -rq $APP $BACKUP"; then
@@ -134,8 +151,22 @@ fi
 say "Yükleme -> $ROOT/app.new"
 if ! upload_release "$ROOT/app.new"; then
   echo "YÜKLEME BAŞARISIZ - yarım $ROOT/app.new siliniyor" >&2
-  remote "rm -rf $ROOT/app.new" >/dev/null 2>&1 || echo "$ROOT/app.new silinemedi; elle sil." >&2
-  no_rollback_needed
+  drop_new; no_rollback_needed
+  exit 1
+fi
+
+say "Derleme (canlıya dokunmaz): $BUILD"
+if ! remote "$BUILD"; then
+  echo "DERLEME BAŞARISIZ - $ROOT/app.new siliniyor." >&2
+  drop_new; no_rollback_needed
+  echo "Kullanılmayan yedek: $BACKUP (istersen sil)." >&2
+  exit 1
+fi
+
+say "Önceki imaj -> 2k4n:previous"
+if ! remote "$KEEP_PREV"; then
+  echo "2k4n:previous etiketlenemedi - $ROOT/app.new siliniyor." >&2
+  drop_new; no_rollback_needed
   exit 1
 fi
 
@@ -144,8 +175,8 @@ rc=0
 printf '%s\n' "$SWAP_SCRIPT" | remote bash -s -- "$ROOT" || rc=$?
 case "$rc" in
   0) ;;
-  20|21) echo "TAKAS BAŞARISIZ (hiç taşıma yapılmadı) - eski app duruyor." >&2; no_rollback_needed
-         remote "rm -rf $ROOT/app.new" >/dev/null 2>&1 || echo "$ROOT/app.new elle silinmeli." >&2; exit 1 ;;
+  20|21) echo "TAKAS BAŞARISIZ (hiç taşıma yapılmadı) - eski app duruyor." >&2
+         drop_new; no_rollback_needed; exit 1 ;;
   22) echo "TAKAS BAŞARISIZ - önceki app otomatik geri kondu." >&2; no_rollback_needed
       echo "Tekrar denemeden önce $ROOT/app.new elle silinmeli." >&2; exit 1 ;;
   23) echo "KRİTİK: takas da geri koyma da başarısız - $APP YOK. Hemen çalıştır:" >&2
@@ -155,9 +186,9 @@ case "$rc" in
      print_rollback; exit 1 ;;
 esac
 
-say "Derle ve başlat: $UP"
-if ! remote "$UP"; then
-  echo "compose up BAŞARISIZ. Build hatasında eski konteyner çalışmaya devam eder, ama $APP artık yeni sürüm." >&2
+say "Yeni imaj -> 2k4n:current, başlat: $UP"
+if ! remote "$PROMOTE && $UP"; then
+  echo "etiketleme ya da compose up BAŞARISIZ (app klasörü yeni sürüm). Geri almak için:" >&2
   print_rollback
   exit 1
 fi

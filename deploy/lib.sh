@@ -95,11 +95,21 @@ exit 1
 EOF
 }
 
-# fetch_lobbies: prints the open lobby count from /2k4n/health, or "?" if unreachable.
-fetch_lobbies() {
-  local body n
-  body=$(curl -fsS --max-time 10 "$SITE/2k4n/health" 2>/dev/null) || { echo "?"; return 0; }
-  n=$(printf '%s' "$body" | sed -n 's/.*"lobbies":\([0-9][0-9]*\).*/\1/p')
+parse_lobbies() { sed -n 's/.*"lobbies":\([0-9][0-9]*\).*/\1/p' | head -n 1; }
+
+# lobby_count: open lobby count from the public /2k4n/health; if that is unreachable or
+# unparseable, a read-only `docker exec` of the same endpoint inside the container.
+# Prints a number, or "?" when both fail (callers must treat "?" as "maybe > 0").
+lobby_count() {
+  local body n=""
+  if body=$(curl -fsS --max-time 10 "$SITE/2k4n/health" 2>/dev/null); then
+    n=$(printf '%s' "$body" | parse_lobbies)
+  fi
+  if [ -z "$n" ]; then
+    echo "Not: $SITE/2k4n/health okunamadı; konteyner içinden okunuyor (salt okunur docker exec)." >&2
+    body=$(remote "docker exec $CONTAINER node -e \"fetch('http://127.0.0.1:4300/2k4n/health').then(r=>r.text()).then(console.log)\"" 2>/dev/null) || body=""
+    n=$(printf '%s' "$body" | parse_lobbies)
+  fi
   echo "${n:-?}"
 }
 
