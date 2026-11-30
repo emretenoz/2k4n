@@ -14,6 +14,14 @@ services:
     environment:
       NODE_ENV: production
       PORT: "4300"
+      # Heap cap below mem_limit: a runaway 2k4n OOMs itself, not the shared VPS. Set here, not in
+      # the Dockerfile, so local runs are unaffected.
+      NODE_OPTIONS: "--max-old-space-size=192"
+    # Headroom above the heap for native memory and the healthcheck's short-lived node process.
+    mem_limit: 320m
+    memswap_limit: 320m
+    cpus: 0.5
+    pids_limit: 128
     networks:
       - coolify
     read_only: true
