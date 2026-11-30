@@ -34,6 +34,14 @@ export class LobbyManager {
     return lobby
   }
 
+  #safe(fn, ...args) {
+    try {
+      fn(...args)
+    } catch (err) {
+      console.error('[2k4n] manager callback error', err?.message)
+    }
+  }
+
   get(code) { return this.#lobbies.get(code) }
   count() { return this.#lobbies.size }
 
@@ -47,7 +55,7 @@ export class LobbyManager {
     if (!this.#lobbies.has(code)) return
     this.#clearRoundTimer(code)
     this.#lobbies.delete(code)
-    this.onClose(code, reason)
+    this.#safe(this.onClose, code, reason)
   }
 
   scheduleRoundEnd(code) {
@@ -55,7 +63,13 @@ export class LobbyManager {
     const lobby = this.#lobbies.get(code)
     if (!lobby || lobby.phase !== 'writing') return
     const delay = Math.max(0, lobby.round.endsAt - this.now())
-    this.#roundTimers.set(code, setTimeout(() => this.endRoundNow(code), delay))
+    this.#roundTimers.set(code, setTimeout(() => {
+      try {
+        this.endRoundNow(code)
+      } catch (err) {
+        console.error('[2k4n] manager callback error', err?.message)
+      }
+    }, delay))
   }
 
   endRoundNow(code) {
@@ -63,35 +77,43 @@ export class LobbyManager {
     const lobby = this.#lobbies.get(code)
     if (!lobby || lobby.phase !== 'writing') return
     lobby.endRound()
-    this.onRoundEnd(code)
+    this.#safe(this.onRoundEnd, code)
   }
 
   sweep() {
     const t = this.now()
     for (const lobby of [...this.#lobbies.values()]) {
-      const host = lobby.getPlayer(lobby.hostId)
-      if (host && !host.connected && t - host.disconnectedAt >= DISCONNECT_MS) {
-        this.close(lobby.code, 'host_left')
-        continue
+      try {
+        this.#sweepLobby(lobby, t)
+      } catch (err) {
+        console.error('[2k4n] manager callback error', err?.message)
       }
-      let removed = false
-      for (const p of [...lobby.players.values()]) {
-        if (p.id === lobby.hostId) continue
-        if (!p.connected && t - p.disconnectedAt >= DISCONNECT_MS) {
-          lobby.removePlayer(p.id)
-          removed = true
-        }
-      }
-      if (lobby.playerCount() === 0) {
-        this.close(lobby.code, 'empty')
-        continue
-      }
-      if (t - lobby.lastActivity >= IDLE_MS) {
-        this.close(lobby.code, 'idle')
-        continue
-      }
-      if (removed) this.onChange(lobby.code)
     }
+  }
+
+  #sweepLobby(lobby, t) {
+    const host = lobby.getPlayer(lobby.hostId)
+    if (host && !host.connected && t - host.disconnectedAt >= DISCONNECT_MS) {
+      this.close(lobby.code, 'host_left')
+      return
+    }
+    let removed = false
+    for (const p of [...lobby.players.values()]) {
+      if (p.id === lobby.hostId) continue
+      if (!p.connected && t - p.disconnectedAt >= DISCONNECT_MS) {
+        lobby.removePlayer(p.id)
+        removed = true
+      }
+    }
+    if (lobby.playerCount() === 0) {
+      this.close(lobby.code, 'empty')
+      return
+    }
+    if (t - lobby.lastActivity >= IDLE_MS) {
+      this.close(lobby.code, 'idle')
+      return
+    }
+    if (removed) this.#safe(this.onChange, lobby.code)
   }
 
   start() {
