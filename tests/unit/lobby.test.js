@@ -61,12 +61,12 @@ describe('Lobby', () => {
 
   it('full lobby rejects request, pending do not count', () => {
     const l = mk()
-    for (let i = 0; i < 8; i++) join(l, `Oyuncu${i}`, i)
+    for (let i = 0; i < 4; i++) join(l, `Oyuncu${i}`, i)
     l.addRequest({ name: 'Bekleyen1', avatar: 0, clientId: 'b1' })
     l.addRequest({ name: 'Bekleyen2', avatar: 0, clientId: 'b2' })
     const r3 = l.addRequest({ name: 'Bekleyen3', avatar: 0, clientId: 'b3' })
     l.approve(l.hostId, r3)
-    expect(l.playerCount()).toBe(10)
+    expect(l.playerCount()).toBe(6)
     expect(code(() => l.addRequest({ name: 'Fazla', avatar: 0, clientId: 'f' }))).toBe('FULL')
     const stale = l.viewFor(l.hostId, T0).host.requests[0].requestId
     expect(code(() => l.approve(l.hostId, stale))).toBe('FULL')
@@ -271,16 +271,19 @@ describe('Lobby', () => {
     expect(lobby.getPlayer(ps[1].id).disconnectedAt).toBeNull()
   })
 
-  it('playedCounts rotate who plays with 7+ players', () => {
-    const names = ['A1', 'B2', 'C3', 'D4', 'E5', 'F6']
+  it('a full lobby of 6 gives everyone exactly one question each round', () => {
+    const names = ['A1', 'B2', 'C3', 'D4', 'E5']
     const { lobby, host } = withPlayers(names)
+    expect(lobby.playerCount()).toBe(6)
     lobby.startRound(host, T0)
-    const first = [...lobby.players.values()].filter((p) => lobby.viewFor(p.id, T0).round.myQuestions.length > 0)
-    expect(first.length).toBe(6)
+    for (const p of lobby.players.values()) {
+      expect(lobby.viewFor(p.id, T0).round.myQuestions.length).toBe(1)
+    }
     lobby.endRound()
     lobby.startRound(host, T0 + 70000)
-    const second = [...lobby.players.values()].filter((p) => lobby.viewFor(p.id, T0).round.myQuestions.length > 0)
-    expect(second.length).toBe(6)
+    for (const p of lobby.players.values()) {
+      expect(lobby.viewFor(p.id, T0).round.myQuestions.length).toBe(1)
+    }
     expect(lobby.viewFor(host, T0).round.number).toBe(2)
   })
 

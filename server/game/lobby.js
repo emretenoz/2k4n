@@ -5,7 +5,7 @@ import { validateName, nameKey, validateAnswer } from './text.js'
 import { assignQuestions } from './assign.js'
 import { buildSentence } from './sentence.js'
 
-const MAX_PLAYERS = 10
+const MAX_PLAYERS = 6
 const ROUND_OPTIONS = [30, 60, 90]
 const REASONS = ['kufur', 'rahatsiz', 'diger']
 const GRACE_MS = 1000

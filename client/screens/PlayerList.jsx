@@ -4,7 +4,7 @@ import { Block, Boot, Crown, Flag } from '../art/Icons.jsx'
 import { Button } from '../ui/Button.jsx'
 import { Dialog } from '../ui/Dialog.jsx'
 
-export const MAX_PLAYERS = 10
+export const MAX_PLAYERS = 6
 
 /** What `me` may do to `p`: report anyone but the host and yourself; the host may also kick/ban. */
 export function playerActions(view, p) {
