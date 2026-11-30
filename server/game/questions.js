@@ -23,7 +23,7 @@ export const QUESTIONS = Object.freeze({
       'uykucu bir penguenle',
       'komşunun kedisiyle',
       'süper kahraman patatesle',
-      'gizli ajan hamsterla',
+      'gizli ajan kurbağayla',
       'dans eden dinozorla',
       'konuşan bir elmayla',
       'şapkalı bir kurbağayla',

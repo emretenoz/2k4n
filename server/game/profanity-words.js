@@ -1,11 +1,10 @@
-// Yaygın Türkçe küfür kökleri (ham hâli). profanity.js bunları normalize ederek kullanır.
+// Yaygın Türkçe küfür kökleri (ham hâli). profanity.js bunları normalize + ASCII'ye katlayarak kullanır.
 // Bir kelime bu köklerden biriyle BAŞLIYORSA eşleşir (Türkçe ekleri yakalamak için).
+// Katlama ı->i, ş->s yaptığı için "sıkık/sıkım/sıkış" ile çakışan kökler bilerek listede yok.
 export const PROFANITY_ROOTS = [
   'siktir',
-  'sikik',
-  'sikiş',
   'sikeyim',
-  'sikim',
+  'siker',
   'orospu',
   'oruspu',
   'yarrak',
@@ -23,8 +22,12 @@ export const PROFANITY_ROOTS = [
   'boktan',
 ]
 
-// Köklerle başlayan ama masum olan normal kelimeler (ham hâli, normalize edilerek kullanılır).
+// Köklerle başlayan ama masum olan normal kelimeler.
 export const ALLOW = [
   'götür',
+  'gotik',
+  'gotür',
   'piçak',
+  'picnic',
+  'pusta',
 ]

@@ -44,3 +44,24 @@ describe('containsProfanity', () => {
     expect(validateAnswer(W).error).toBe('PROFANITY')
   })
 })
+
+const ascii = (s) => s.replace(/ş/g, 's').replace(/ç/g, 'c').replace(/ğ/g, 'g').replace(/ö/g, 'o').replace(/ü/g, 'u').replace(/ı/g, 'i')
+
+describe('ASCII ile yazılmış küfür', () => {
+  it('her kökün ASCII hâli ve ekli hâli yakalanır', () => {
+    for (const root of PROFANITY_ROOTS) {
+      expect(containsProfanity(ascii(root)), root).toBe(true)
+      expect(containsProfanity(ascii(root).toUpperCase() + 'lar'), root).toBe(true)
+      expect(containsProfanity('bir ' + ascii(root) + 'x ve'), root).toBe(true)
+    }
+  })
+})
+
+describe('yanlış pozitif listesi', () => {
+  it('masum kelimeler geçer', () => {
+    const ok = ['ama', 'amca', 'amcalar', 'ambulans', 'Amasya', 'sikke', 'götürmek', 'goturmek', 'gotik', 'piknik',
+      'ananas', 'sıkıntı', 'sikinti', 'sıkıştı', 'sıkık', 'sıkıldım', 'göz', 'goz', 'pişmanım', 'pismanim',
+      'sıcak', 'sicak', 'pusta', 'komşunun kedisiyle']
+    for (const w of ok) expect(containsProfanity(w), w).toBe(false)
+  })
+})
