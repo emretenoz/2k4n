@@ -209,6 +209,29 @@ describe('socket protocol', () => {
     expect(await emitAck(s, 'lobby:resume', { code, sessionToken: 'nope' })).toEqual({ ok: false, error: 'NOT_FOUND' })
   })
 
+  it('valid resume works while the IP is join-blocked; failed resumes do not burn the join budget', async () => {
+    await start()
+    const { host, code, sessionToken, playerId } = await createLobby()
+    const s = await connect()
+    // Failed resumes (e.g. after a lobby closed) must not count toward the join limiter.
+    for (let i = 0; i < 35; i++) {
+      expect((await emitAck(s, 'lobby:resume', { code: '00000000', sessionToken: `x${i}` })).ok).toBe(false)
+    }
+    expect(await emitAck(s, 'lobby:join', { code: '00000000', name: 'Deneme', avatar: 0, clientId: 'c-a' })).toEqual({
+      ok: false,
+      error: 'NOT_FOUND',
+    })
+    // Exhaust the per-IP join budget (30) with distinct clientIds.
+    let last
+    for (let i = 0; i < 31; i++) {
+      last = await emitAck(s, 'lobby:join', { code: '00000000', name: 'Deneme', avatar: 0, clientId: `c-${i % 4}x${i}` })
+    }
+    expect(last).toEqual({ ok: false, error: 'RATE_LIMITED' })
+    host.disconnect()
+    const again = await connect()
+    expect(await emitAck(again, 'lobby:resume', { code, sessionToken })).toEqual({ ok: true, playerId })
+  })
+
   it('wrong codes are rate limited per clientId', async () => {
     await start()
     const s = await connect()

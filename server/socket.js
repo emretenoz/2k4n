@@ -148,12 +148,12 @@ export function registerSocketHandlers(io, manager, limiters) {
       if (playerOf.has(sid) || requestOf.has(sid)) fail('BAD_REQUEST')
     }
     const checkBlocked = (clientId) => {
-      if (limiters.joinIp.blocked(ip) || (clientId && limiters.joinClient.blocked(clientId))) fail('RATE_LIMITED')
+      if (limiters.joinIp.blocked(ip) || limiters.joinClient.blocked(clientId)) fail('RATE_LIMITED')
     }
-    // A failed join/resume attempt: counts against IP and clientId.
+    // A failed join attempt: counts against IP and clientId.
     const failedAttempt = (clientId) => {
       const a = limiters.joinIp.hit(ip)
-      const b = clientId ? limiters.joinClient.hit(clientId) : true
+      const b = limiters.joinClient.hit(clientId)
       fail(a && b ? 'NOT_FOUND' : 'RATE_LIMITED')
     }
     const ctx = () => {
@@ -195,10 +195,12 @@ export function registerSocketHandlers(io, manager, limiters) {
       requireFree()
       const code = str(p.code)
       const token = id(p.sessionToken)
-      checkBlocked(null)
+      // A valid code + 122-bit token is never rate limited (a shared school IP may be join-blocked).
+      // Failed resumes are not a code oracle (same NOT_FOUND either way), so they count only
+      // against their own generous per-IP limiter, never the join budget.
       const lobby = CODE_RE.test(code) ? manager.get(code) : undefined
       const player = lobby?.playerBySession(token)
-      if (!player) failedAttempt(null)
+      if (!player) fail(limiters.resumeIp.hit(ip) ? 'NOT_FOUND' : 'RATE_LIMITED')
       const oldSid = lobbyPlayers.get(code)?.get(player.id)
       if (oldSid && oldSid !== sid) {
         unmapPlayer(oldSid)

@@ -83,6 +83,9 @@ export function createApp({ distDir, now = Date.now } = {}) {
     joinIp: createLimiter({ limit: 30, windowMs: TEN_MIN, blockMs: TEN_MIN, now }),
     joinClient: createLimiter({ limit: 10, windowMs: TEN_MIN, blockMs: TEN_MIN, now }),
     createIp: createLimiter({ limit: 20, windowMs: TEN_MIN, blockMs: TEN_MIN, now }),
+    // Failed resumes only (valid resumes never touch a limiter). Generous: a whole school can
+    // hold stale sessions after a lobby closes or a deploy.
+    resumeIp: createLimiter({ limit: 200, windowMs: TEN_MIN, blockMs: TEN_MIN, now }),
   }
   hooks = registerSocketHandlers(io, manager, limiters)
 

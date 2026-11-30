@@ -3,6 +3,8 @@ import { io } from 'socket.io-client'
 import { clearSession, getClientId, loadSession, saveSession } from './identity.js'
 
 const ACK_TIMEOUT_MS = 8000
+const RESUME_RETRY_MS = 5000
+const RESUME_RETRY_MAX = 3
 
 // One socket per page, shared across renders (and StrictMode double effects).
 let sharedSocket = null
@@ -40,6 +42,8 @@ export function useGame() {
   const [, setTick] = useState(0)
   const closingSelf = useRef(false)
   const resumeInFlight = useRef(false)
+  const resumeRetries = useRef(0)
+  const resumeTimer = useRef(null)
 
   const set = (patch) => {
     stateRef.current = { ...stateRef.current, ...patch }
@@ -67,14 +71,27 @@ export function useGame() {
       const res = await emitAck(socket, 'lobby:resume', { code: session.code, sessionToken: session.sessionToken })
       resumeInFlight.current = false
       if (res.ok) {
+        resumeRetries.current = 0
         if (get().status === 'home' || get().status === 'in-lobby') {
           set({ status: 'in-lobby', view: viewFor(session.code), resuming: false })
         }
         else set({ resuming: false })
         return
       }
-      // Offline again: keep the session, the next `connect` retries.
-      if (res.error === 'TIMEOUT' && !socket.connected) return
+      // Transient failure (offline, slow link, shared-IP limiter): keep the session. The next
+      // `connect` retries; while still connected, retry a few times on a timer.
+      if (res.error === 'TIMEOUT' || res.error === 'RATE_LIMITED') {
+        set({ resuming: false })
+        if (socket.connected && resumeRetries.current < RESUME_RETRY_MAX) {
+          resumeRetries.current += 1
+          clearTimeout(resumeTimer.current)
+          resumeTimer.current = setTimeout(() => {
+            const now = loadSession()
+            if (now?.sessionToken === session.sessionToken && socket.connected) tryResume()
+          }, RESUME_RETRY_MS)
+        }
+        return
+      }
       clearSession()
       if (get().status === 'in-lobby') set({ ...HOME, resuming: false })
       else set({ resuming: false })
@@ -82,6 +99,8 @@ export function useGame() {
 
     const onConnect = () => {
       set({ connected: true })
+      resumeRetries.current = 0
+      clearTimeout(resumeTimer.current)
       tryResume()
     }
 
@@ -142,6 +161,7 @@ export function useGame() {
     if (socket.connected) onConnect()
 
     return () => {
+      clearTimeout(resumeTimer.current)
       socket.off('connect', onConnect)
       socket.off('disconnect', onDisconnect)
       socket.off('lobby:state', onState)
