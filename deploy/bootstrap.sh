@@ -63,7 +63,7 @@ EOF
 fi
 
 # ---- 3. sunucuya yazma ------------------------------------------------------------------------
-UNDO="ssh $HOST 'docker compose -f $COMPOSE down --rmi local; rm -rf $ROOT'"
+UNDO="ssh $HOST 'docker compose -f $COMPOSE down --rmi all; rm -rf $ROOT'"
 
 say "Klasör + compose.yaml -> $ROOT"
 remote "mkdir $ROOT" || die "$ROOT oluşturulamadı (Traefik'e dokunulmadı)."
