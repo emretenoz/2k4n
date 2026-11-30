@@ -87,6 +87,12 @@ export function registerSocketHandlers(io, manager, limiters) {
     }
   }
 
+  // After an answer or a player leaving: end the round early if nothing is left to wait for.
+  function broadcastOrEndRound(lobby, code) {
+    if (lobby.allSubmitted()) manager.endRoundNow(code)
+    else broadcast(code)
+  }
+
   function onClose(code, reason) {
     for (const sid of [...(lobbyPlayers.get(code)?.values() ?? [])]) {
       unmapPlayer(sid)
@@ -168,8 +174,10 @@ export function registerSocketHandlers(io, manager, limiters) {
       requireFree()
       const name = str(p.name)
       const clientId = id(p.clientId)
-      if (!limiters.createIp.hit(ip)) fail('RATE_LIMITED')
+      // Only successful creates count (a rejected name must not use a classroom's shared budget).
+      if (limiters.createIp.blocked(ip)) fail('RATE_LIMITED')
       const lobby = manager.create({ name, avatar: p.avatar, clientId })
+      limiters.createIp.hit(ip)
       const host = lobby.getPlayer(lobby.hostId)
       mapPlayer(sid, lobby.code, host.id)
       after(() => broadcast(lobby.code))
@@ -222,7 +230,7 @@ export function registerSocketHandlers(io, manager, limiters) {
       lobby.removePlayer(me)
       lobby.touch(now)
       if (lobby.playerCount() === 0) manager.close(code, 'empty')
-      else after(() => broadcast(code))
+      else after(() => broadcastOrEndRound(lobby, code))
     })
 
     on('host:approve', (p, after) => {
@@ -280,7 +288,7 @@ export function registerSocketHandlers(io, manager, limiters) {
         if (banned) lobby.ban(me, playerId, now)
         else lobby.kick(me, playerId, now)
         removePlayerSocket(code, playerId, banned)
-        after(() => broadcast(code))
+        after(() => broadcastOrEndRound(lobby, code))
       })
     }
 
@@ -312,8 +320,7 @@ export function registerSocketHandlers(io, manager, limiters) {
     on('round:answer', (p, after) => {
       const { lobby, code, me, now } = ctx()
       lobby.submitAnswer(me, id(p.questionId), str(p.text), now)
-      if (lobby.allSubmitted()) after(() => manager.endRoundNow(code))
-      else after(() => broadcast(code))
+      after(() => broadcastOrEndRound(lobby, code))
     })
 
     on('report:create', (p, after) => {

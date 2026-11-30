@@ -198,6 +198,16 @@ describe('Lobby', () => {
     expect(code(() => lobby.submitAnswer(ps[0].id, 'kim', 'x', T0))).toBe('BAD_PHASE')
   })
 
+  it('allSubmitted ignores parts of players who left (M6)', () => {
+    const { lobby, ps, host } = withPlayers(['Bora', 'Cem'])
+    lobby.startRound(host, T0)
+    answerAll(lobby, host)
+    answerAll(lobby, ps[0].id)
+    expect(lobby.allSubmitted()).toBe(false)
+    lobby.kick(host, ps[1].id, T0)
+    expect(lobby.allSubmitted()).toBe(true)
+  })
+
   it('allSubmitted and endRound fills blanks with fallbacks', () => {
     const { lobby, ps, host } = withPlayers(['Bora'])
     lobby.startRound(host, T0)

@@ -232,6 +232,31 @@ describe('socket protocol', () => {
     expect(await emitAck(again, 'lobby:resume', { code, sessionToken })).toEqual({ ok: true, playerId })
   })
 
+  it('rejected creates do not use the per-IP create budget (M5)', async () => {
+    await start()
+    const s = await connect()
+    for (let i = 0; i < 21; i++) {
+      expect(await emitAck(s, 'lobby:create', { name: 'x', avatar: 0, clientId: 'c-x' })).toEqual({ ok: false, error: 'BAD_NAME' })
+    }
+    expect((await emitAck(s, 'lobby:create', { name: 'Ali', avatar: 0, clientId: 'c-x' })).ok).toBe(true)
+  })
+
+  it('kicking the last player who has not answered ends the round (M6)', async () => {
+    await start()
+    const { host, code } = await createLobby()
+    const p2 = await joinApproved(host, code, 'Veli', 'c-veli')
+    const p3 = await joinApproved(host, code, 'Cem', 'c-cem')
+    const hostWriting = nextEvent(host, 'lobby:state', (st) => st.phase === 'writing')
+    const p2Writing = nextEvent(p2.sock, 'lobby:state', (st) => st.phase === 'writing')
+    expect(await emitAck(host, 'round:start', {})).toEqual({ ok: true })
+    const [hw, pw] = await Promise.all([hostWriting, p2Writing])
+    await answerAll(host, hw)
+    await answerAll(p2.sock, pw)
+    const reveal = nextEvent(host, 'lobby:state', (st) => st.phase === 'reveal')
+    expect(await emitAck(host, 'host:kick', { playerId: p3.playerId })).toEqual({ ok: true })
+    expect((await reveal).phase).toBe('reveal')
+  })
+
   it('wrong codes are rate limited per clientId', async () => {
     await start()
     const s = await connect()

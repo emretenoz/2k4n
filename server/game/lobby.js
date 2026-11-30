@@ -158,7 +158,8 @@ export class Lobby {
     this.touch(now)
   }
   allSubmitted() {
-    return this.phase === 'writing' && this.round.parts.every((p) => p.text !== null)
+    // Parts of players who left (kick/ban/leave) cannot be answered any more; the timer fills them.
+    return this.phase === 'writing' && this.round.parts.every((p) => p.text !== null || !this.players.has(p.playerId))
   }
   endRound(rand = Math.random) {
     if (this.phase !== 'writing') fail('BAD_PHASE')
