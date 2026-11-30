@@ -105,6 +105,25 @@ describe('Lobby', () => {
     expect(lobby.viewFor(ps[0].id, T0).host).toBeNull()
   })
 
+  it('caps pending requests at 20 (FULL); replacing own request still works', () => {
+    const l = mk()
+    for (let i = 0; i < 20; i++) l.addRequest({ name: `Bekleyen${i}`, avatar: 0, clientId: `b${i}` }, T0)
+    expect(code(() => l.addRequest({ name: 'Fazla', avatar: 0, clientId: 'f' }, T0))).toBe('FULL')
+    // same clientId replaces its own request, so it is not blocked by the cap
+    expect(code(() => l.addRequest({ name: 'Yeniad', avatar: 0, clientId: 'b3' }, T0))).toBeNull()
+    expect(l.requests.size).toBe(20)
+  })
+
+  it('rejected clientId must wait 30 s before requesting again', () => {
+    const l = mk()
+    const r = l.addRequest({ name: 'Cem', avatar: 2, clientId: 'cc' }, T0)
+    l.reject(l.hostId, r, T0)
+    expect(code(() => l.addRequest({ name: 'Cem', avatar: 2, clientId: 'cc' }, T0 + 29_000))).toBe('RATE_LIMITED')
+    expect(code(() => l.addRequest({ name: 'Cem', avatar: 2, clientId: 'cc' }, T0 + 30_000))).toBeNull()
+    // other clients are unaffected
+    expect(code(() => l.addRequest({ name: 'Dil', avatar: 2, clientId: 'cd' }, T0 + 1000))).toBeNull()
+  })
+
   it('removeRequest drops a pending request; reject returns it', () => {
     const l = mk()
     const r1 = l.addRequest({ name: 'Cem', avatar: 2, clientId: 'cc' })

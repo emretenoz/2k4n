@@ -311,6 +311,36 @@ describe('socket protocol', () => {
     expect(await rejected).toEqual({ reason: 'rejected' })
   })
 
+  it('re-request right after reject is RATE_LIMITED', async () => {
+    await start()
+    const { host, code } = await createLobby()
+    const p = await connect()
+    const reqState = nextEvent(host, 'lobby:state', (s) => s.host?.requests.length === 1)
+    const j = await emitAck(p, 'lobby:join', { code, name: 'Veli', avatar: 1, clientId: 'c-veli' })
+    await reqState
+    const rejected = nextEvent(p, 'join:rejected')
+    expect(await emitAck(host, 'host:reject', { requestId: j.requestId })).toEqual({ ok: true })
+    await rejected
+    expect(await emitAck(p, 'lobby:join', { code, name: 'Veli', avatar: 1, clientId: 'c-veli' })).toEqual({
+      ok: false,
+      error: 'RATE_LIMITED',
+    })
+  })
+
+  it('21st pending join request is FULL', async () => {
+    await start()
+    const { code } = await createLobby()
+    for (let i = 0; i < 20; i++) {
+      const s = await connect()
+      expect((await emitAck(s, 'lobby:join', { code, name: `Bekleyen${i}`, avatar: 1, clientId: `c-r${i}` })).ok).toBe(true)
+    }
+    const extra = await connect()
+    expect(await emitAck(extra, 'lobby:join', { code, name: 'Fazla', avatar: 1, clientId: 'c-extra' })).toEqual({
+      ok: false,
+      error: 'FULL',
+    })
+  })
+
   it('host:close notifies everyone', async () => {
     await start()
     const { host, code } = await createLobby()

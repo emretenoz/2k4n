@@ -9,6 +9,8 @@ const MAX_PLAYERS = 10
 const ROUND_OPTIONS = [30, 60, 90]
 const REASONS = ['kufur', 'rahatsiz', 'diger']
 const GRACE_MS = 1000
+const MAX_REQUESTS = 20 // pending join requests per lobby
+const REJECT_COOLDOWN_MS = 30_000 // a rejected clientId must wait this long before asking again
 
 const fail = (code) => {
   throw new GameError(code)
@@ -23,6 +25,7 @@ export class Lobby {
     this.requests = new Map()
     this.reports = new Map()
     this.bannedClientIds = new Set()
+    this.rejectedUntil = new Map() // clientId -> time until which new requests are refused
     this.playedCounts = new Map()
     this.round = null
     this.roundCounter = 0
@@ -85,9 +88,11 @@ export class Lobby {
     this.#checkAvatar(avatar)
     if (typeof clientId !== 'string' || !clientId) fail('BAD_REQUEST')
     if (this.bannedClientIds.has(clientId)) fail('BANNED')
+    if (now !== undefined && now < (this.rejectedUntil.get(clientId) ?? 0)) fail('RATE_LIMITED')
     if ([...this.players.values()].some((p) => p.clientId === clientId)) fail('BAD_REQUEST')
     if (this.players.size >= MAX_PLAYERS) fail('FULL')
     const old = [...this.requests.values()].find((r) => r.clientId === clientId)
+    if (!old && this.requests.size >= MAX_REQUESTS) fail('FULL')
     if (this.#nameTaken(n.value, old?.requestId)) fail('NAME_TAKEN')
     if (old) this.requests.delete(old.requestId)
     const requestId = randomUUID()
@@ -112,6 +117,10 @@ export class Lobby {
     const r = this.requests.get(requestId)
     if (!r) fail('NOT_FOUND')
     this.requests.delete(requestId)
+    if (now !== undefined) {
+      for (const [cid, until] of this.rejectedUntil) if (until <= now) this.rejectedUntil.delete(cid)
+      this.rejectedUntil.set(r.clientId, now + REJECT_COOLDOWN_MS)
+    }
     return r
   }
 
