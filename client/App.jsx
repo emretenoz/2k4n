@@ -1,3 +1,4 @@
+import { useRef } from 'react'
 import { useGame } from './net/useGame.js'
 import { Backdrop } from './art/Backdrop.jsx'
 import { Mascot } from './art/Mascot.jsx'
@@ -6,11 +7,17 @@ import { Home } from './screens/Home.jsx'
 import { Waiting } from './screens/Waiting.jsx'
 import { Notice } from './screens/Notice.jsx'
 import { Lobby } from './screens/Lobby.jsx'
-import { RoundPlaceholder } from './screens/RoundPlaceholder.jsx'
+import { Writing } from './screens/Writing.jsx'
+import { Reveal } from './screens/Reveal.jsx'
 import { HostInbox } from './screens/HostInbox.jsx'
 import { ModerationProvider } from './screens/Moderation.jsx'
 
 function InLobby({ view, actions }) {
+  // Rounds this client watched being written. Only those play the reveal animation; a reveal
+  // first seen after a join or reload shows everything at once instead of replaying.
+  const wroteRounds = useRef(new Set())
+  if (view?.phase === 'writing' && view.round) wroteRounds.current.add(view.round.number)
+
   if (!view) {
     return (
       <main className="screen center-screen">
@@ -26,10 +33,17 @@ function InLobby({ view, actions }) {
   return (
     <ModerationProvider view={view} actions={actions}>
       {view.me?.isHost && <HostInbox view={view} actions={actions} />}
-      {view.phase === 'lobby' ? (
-        <Lobby view={view} actions={actions} />
+      {view.phase === 'writing' && view.round ? (
+        <Writing key={`w${view.round.number}`} view={view} actions={actions} />
+      ) : view.phase === 'reveal' && view.round ? (
+        <Reveal
+          key={`r${view.round.number}`}
+          view={view}
+          actions={actions}
+          animate={wroteRounds.current.has(view.round.number)}
+        />
       ) : (
-        <RoundPlaceholder key={view.phase} view={view} actions={actions} />
+        <Lobby view={view} actions={actions} />
       )}
     </ModerationProvider>
   )

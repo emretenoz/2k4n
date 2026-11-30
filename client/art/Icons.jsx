@@ -72,3 +72,20 @@ export function Block({ size = 20, className }) {
     </Svg>
   )
 }
+
+export function Check({ size = 20, className }) {
+  return (
+    <Svg size={size} className={className}>
+      <path d="M4.5 12.5 9.5 17.5 19.5 6.5" strokeWidth={3.2} />
+    </Svg>
+  )
+}
+
+export function Pencil({ size = 20, className }) {
+  return (
+    <Svg size={size} className={className}>
+      <path d="M15.5 4.5 19.5 8.5 9 19H5v-4Z" fill="#FFD23F" />
+      <path d="M13 7l4 4" />
+    </Svg>
+  )
+}
