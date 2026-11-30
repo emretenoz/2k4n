@@ -1,6 +1,10 @@
 import { defineConfig, devices } from '@playwright/test'
 
 const PORT = 4300
+// NOTE: BASE_URL mode (no webServer) is for a single smoke run of the full-round test only:
+//   BASE_URL=https://... npx playwright test -g "full round" --project=desktop-chrome
+// The server limits lobby creation to 20 per IP per 10 min, and each test creates lobbies, so do not
+// loop runs against a reused local server (reuseExistingServer) or against production.
 const external = process.env.BASE_URL
 const baseURL = external ? external.replace(/\/?$/, '/') : `http://localhost:${PORT}/2k4n/`
 

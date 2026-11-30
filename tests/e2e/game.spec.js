@@ -140,8 +140,8 @@ test.describe('2k4n', () => {
         await expect(p.getByTestId('countdown')).toBeVisible()
         await noScroll(p)
       }
-      await answerAll(a.page, 'x')
-      await answerAll(b.page, 'y')
+      expect((await answerAll(a.page, 'x')).length).toBeGreaterThan(0)
+      expect((await answerAll(b.page, 'y')).length).toBeGreaterThan(0)
       for (const p of [a.page, b.page]) {
         await expect(p.getByTestId('sentence')).toBeVisible({ timeout: 30_000 })
         await noScroll(p)
