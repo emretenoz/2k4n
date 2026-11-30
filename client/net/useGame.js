@@ -47,6 +47,10 @@ export function useGame() {
   }
   const get = () => stateRef.current
 
+  // With long-polling, an ack and the first lobby:state can arrive in one batch, so the state
+  // event may run before the awaited ack continues. Keep the latest view and reuse it on entry.
+  const viewFor = (code) => (get().view?.code === code ? get().view : null)
+
   const showNotice = (kind, reason = null) => {
     set({ status: 'notice', view: null, pending: null, notice: { kind, reason } })
   }
@@ -63,7 +67,9 @@ export function useGame() {
       const res = await emitAck(socket, 'lobby:resume', { code: session.code, sessionToken: session.sessionToken })
       resumeInFlight.current = false
       if (res.ok) {
-        if (get().status === 'home' || get().status === 'in-lobby') set({ status: 'in-lobby', resuming: false })
+        if (get().status === 'home' || get().status === 'in-lobby') {
+          set({ status: 'in-lobby', view: viewFor(session.code), resuming: false })
+        }
         else set({ resuming: false })
         return
       }
@@ -95,13 +101,13 @@ export function useGame() {
     }
 
     const onState = (view) => {
-      if (get().status === 'in-lobby') set({ view })
+      if (view && typeof view === 'object') set({ view })
     }
 
     const onApproved = ({ code, sessionToken } = {}) => {
       if (get().status !== 'waiting') return
       saveSession({ code, sessionToken })
-      set({ status: 'in-lobby', view: null, pending: null, notice: null })
+      set({ status: 'in-lobby', view: viewFor(code), pending: null, notice: null })
     }
 
     const onRejected = ({ reason } = {}) => {
@@ -154,7 +160,7 @@ export function useGame() {
         const res = await emit('lobby:create', { name, avatar, clientId: getClientId() })
         if (res.ok) {
           saveSession({ code: res.code, sessionToken: res.sessionToken })
-          set({ status: 'in-lobby', view: null, notice: null, pending: null })
+          set({ status: 'in-lobby', view: viewFor(res.code), notice: null, pending: null })
         }
         return res
       },
