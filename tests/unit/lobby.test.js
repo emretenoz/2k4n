@@ -286,6 +286,8 @@ describe('Lobby', () => {
     const [mine] = lobby.viewFor(ps[0].id, T0).round.myQuestions
     lobby.submitAnswer(ps[0].id, mine.questionId, 'cirkin soz', T0)
     const hostQ = lobby.viewFor(host, T0).round.myQuestions[0].questionId
+    expect(code(() => lobby.report(host, { targetPlayerId: ps[0].id, reason: 'kufur', questionId: mine.questionId }))).toBe('BAD_PHASE')
+    lobby.endRound()
     expect(code(() => lobby.report(host, { targetPlayerId: ps[0].id, reason: 'kufur', questionId: hostQ }))).toBe('BAD_REQUEST')
     const id = lobby.report(host, { targetPlayerId: ps[0].id, reason: 'kufur', questionId: mine.questionId })
     // host can only be reported... reporter may be host

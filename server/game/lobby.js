@@ -198,6 +198,7 @@ export class Lobby {
     if (targetPlayerId === this.hostId || !REASONS.includes(reason)) fail('BAD_REQUEST')
     let partText = null
     if (questionId !== undefined && questionId !== null) {
+      if (this.phase === 'writing') fail('BAD_PHASE')
       const part = this.round?.parts.find((p) => p.questionId === questionId && p.playerId === targetPlayerId)
       if (!part) fail('BAD_REQUEST')
       partText = part.text
