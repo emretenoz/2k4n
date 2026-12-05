@@ -275,6 +275,18 @@ describe('Lobby', () => {
     expect(lobby.getPlayer(ps[1].id).disconnectedAt).toBeNull()
   })
 
+  it('3 players: nobody gets a question they had the round before', () => {
+    const { lobby, host } = withPlayers(['Bora', 'Cem'])
+    let prev = null
+    for (let r = 0; r < 20; r++) {
+      lobby.startRound(host, T0)
+      const now = new Set(lobby.round.parts.map((p) => `${p.playerId}:${p.questionId}`))
+      if (prev) for (const k of now) expect(prev.has(k)).toBe(false)
+      prev = now
+      lobby.endRound()
+      lobby.backToLobby(host, T0)
+    }
+  })
   it('a full lobby of 6 gives everyone exactly one question each round', () => {
     const names = ['A1', 'B2', 'C3', 'D4', 'E5']
     const { lobby, host } = withPlayers(names)

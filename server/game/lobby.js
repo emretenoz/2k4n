@@ -137,7 +137,13 @@ export class Lobby {
     if (this.phase === 'writing') fail('BAD_PHASE')
     const ids = this.connectedPlayerIds()
     if (ids.length < 2) fail('TOO_FEW_PLAYERS')
-    const parts = assignQuestions(ids, this.playedCounts, rand).map(({ questionId, playerId }) => {
+    // Last round's questions per player, so nobody gets the same question twice in a row.
+    const last = new Map()
+    for (const p of this.round?.parts ?? []) {
+      if (!last.has(p.playerId)) last.set(p.playerId, new Set())
+      last.get(p.playerId).add(p.questionId)
+    }
+    const parts = assignQuestions(ids, this.playedCounts, rand, last).map(({ questionId, playerId }) => {
       const p = this.players.get(playerId)
       return { questionId, playerId, name: p.name, avatar: p.avatar, text: null, fallback: false }
     })

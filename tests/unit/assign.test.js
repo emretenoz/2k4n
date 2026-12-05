@@ -34,6 +34,24 @@ describe('assignQuestions', () => {
     const mk = () => { let s = 0.3; return () => (s = (s * 9301 + 0.49297) % 1) }
     expect(assignQuestions(ids(8), new Map(), mk())).toEqual(assignQuestions(ids(8), new Map(), mk()))
   })
+  it('3 oyuncu: soru ikilileri sabit kalmaz', () => {
+    const pairs = new Set()
+    for (let i = 0; i < 200; i++) {
+      const a = assignQuestions(ids(3), new Map())
+      for (const id of ids(3)) pairs.add(a.filter((x) => x.playerId === id).map((x) => x.questionId).join('+'))
+    }
+    expect(pairs.size).toBeGreaterThan(3)
+  })
+  for (const n of [2, 3, 4, 5, 6]) {
+    it(`${n} oyuncu: kimse bir onceki turdaki sorusunu tekrar almaz`, () => {
+      let last = new Map()
+      for (let round = 0; round < 50; round++) {
+        const a = assignQuestions(ids(n), new Map(), Math.random, last)
+        for (const { playerId, questionId } of a) expect(last.get(playerId)?.has(questionId) ?? false).toBe(false)
+        last = new Map(ids(n).map((id) => [id, new Set(a.filter((x) => x.playerId === id).map((x) => x.questionId))]))
+      }
+    })
+  }
   it('bos oyuncu listesi hata firlatir', () => {
     expect(() => assignQuestions([], new Map())).toThrow()
   })
