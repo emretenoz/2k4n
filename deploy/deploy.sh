@@ -115,9 +115,10 @@ if [ "$DRY" = 1 ]; then
   cat <<EOF
 1. ssh $HOST "cp -a $APP $BACKUP && diff -rq $APP $BACKUP"
 2. tar -cf - ${RELEASE_FILES[*]} | ssh $HOST "$(upload_release_cmd "$ROOT/app.new")"
-3. ssh $HOST "$BUILD"
+3. ssh $HOST "$KEEP_PREV"
+   (başarısızsa: uyarı verilir ve devam edilir; geri alma yedekten derler)
+4. ssh $HOST "$BUILD"
    (başarısızsa: app.new silinir, canlı site DEĞİŞMEZ, çıkılır)
-4. ssh $HOST "$KEEP_PREV"
 5. ssh $HOST bash -s -- $ROOT <<'SWAP'
 $(printf '%s\n' "$SWAP_SCRIPT" | sed 's/^/   /')
    SWAP
