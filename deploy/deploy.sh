@@ -27,7 +27,9 @@ STAMP=$(date +%Y%m%d-%H%M%S)
 BACKUP="$ROOT/app.yedek-$STAMP"
 SHA=$(git rev-parse --short HEAD)
 BUILD="docker build -t 2k4n:next $ROOT/app.new"
-KEEP_PREV="docker tag 2k4n:current 2k4n:previous"
+# Coolify's nightly forced Docker cleanup can drop our image tags (2k4n:current/previous) while the
+# container keeps running, so "previous" is taken from the image the live container actually runs.
+KEEP_PREV='docker tag "$(docker inspect -f "{{.Image}}" 2k4n)" 2k4n:previous'
 PROMOTE="docker tag 2k4n:next 2k4n:current"
 UP="docker compose -f $COMPOSE up -d --no-build"
 ROLLBACK="ssh $HOST 'cd $ROOT && test -d app.yedek-$STAMP && rm -rf app && cp -a app.yedek-$STAMP app && docker tag 2k4n:previous 2k4n:current && $UP'"
@@ -55,7 +57,9 @@ set -e
 root="$1"; backup="$2"; c="$3"; force="$4"
 [ -d "$root/app" ] || { echo "$root/app yok (ilk kurulum için deploy/bootstrap.sh)" >&2; exit 1; }
 [ -f "$root/compose.yaml" ] || { echo "$root/compose.yaml yok" >&2; exit 1; }
-docker image inspect 2k4n:current >/dev/null 2>&1 || { echo "imaj 2k4n:current yok" >&2; exit 1; }
+# Not the 2k4n:current tag: Coolify's nightly cleanup may remove it. The running container's image is what matters.
+img=$(docker inspect -f '{{.Image}}' "$c" 2>/dev/null) || { echo "konteyner $c yok (ilk kurulum için deploy/bootstrap.sh)" >&2; exit 1; }
+docker image inspect "$img" >/dev/null 2>&1 || { echo "konteyner $c imajı ($img) yok" >&2; exit 1; }
 for leftover in "$root/app.new" "$root/app.old-tmp"; do
   [ ! -e "$leftover" ] || { echo "artık $leftover var; elle incele ve kaldır" >&2; exit 1; }
 done
@@ -68,7 +72,7 @@ if [ "$health" != healthy ]; then
     echo "konteyner $c durumu: $health, healthy değil (düzeltme yayını için --force)" >&2; exit 1
   fi
 else
-  echo "tamam: app ve 2k4n:current var, artık yok, yedek adı boş, konteyner $c healthy"
+  echo "tamam: app ve konteyner imajı var, artık yok, yedek adı boş, konteyner $c healthy"
 fi
 EOF
 
