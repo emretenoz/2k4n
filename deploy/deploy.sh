@@ -32,7 +32,8 @@ BUILD="docker build -t 2k4n:next $ROOT/app.new"
 KEEP_PREV='docker tag "$(docker inspect -f "{{.Image}}" 2k4n)" 2k4n:previous'
 PROMOTE="docker tag 2k4n:next 2k4n:current"
 UP="docker compose -f $COMPOSE up -d --no-build"
-ROLLBACK="ssh $HOST 'cd $ROOT && test -d app.yedek-$STAMP && rm -rf app && cp -a app.yedek-$STAMP app && docker tag 2k4n:previous 2k4n:current && $UP'"
+# If 2k4n:previous is missing (e.g. pruned overnight), rebuild from the restored backup instead.
+ROLLBACK="ssh $HOST 'cd $ROOT && test -d app.yedek-$STAMP && rm -rf app && cp -a app.yedek-$STAMP app && { { docker tag 2k4n:previous 2k4n:current && $UP; } || docker compose -f $COMPOSE up -d --build; }'"
 
 print_rollback() {
   cat >&2 <<EOF
@@ -159,18 +160,18 @@ if ! upload_release "$ROOT/app.new"; then
   exit 1
 fi
 
+# Tag the live image before the build can move tags off it. If Coolify's cleanup already removed
+# it from the image store (the container still runs), go on: the rollback then rebuilds from the backup.
+say "Önceki imaj -> 2k4n:previous"
+if ! remote "$KEEP_PREV"; then
+  echo "UYARI: çalışan imaj etiketlenemedi (Coolify temizliği silmiş olabilir); geri alma yedekten derleyecek." >&2
+fi
+
 say "Derleme (canlıya dokunmaz): $BUILD"
 if ! remote "$BUILD"; then
   echo "DERLEME BAŞARISIZ - $ROOT/app.new siliniyor." >&2
   drop_new; no_rollback_needed
   echo "Kullanılmayan yedek: $BACKUP (istersen sil)." >&2
-  exit 1
-fi
-
-say "Önceki imaj -> 2k4n:previous"
-if ! remote "$KEEP_PREV"; then
-  echo "2k4n:previous etiketlenemedi - $ROOT/app.new siliniyor." >&2
-  drop_new; no_rollback_needed
   exit 1
 fi
 
