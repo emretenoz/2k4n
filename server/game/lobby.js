@@ -248,6 +248,9 @@ export class Lobby {
       view.round = {
         number: r.number,
         endsAt: r.endsAt,
+        // Time left by the server's clock; clients count down from when they receive this,
+        // so a device whose clock is wrong still shows (and enforces) the right time.
+        msLeft: Math.max(0, r.endsAt - now),
         myQuestions: writing
           ? r.parts.filter((p) => p.playerId === playerId).map((p) => ({ questionId: p.questionId, answer: p.text }))
           : [],

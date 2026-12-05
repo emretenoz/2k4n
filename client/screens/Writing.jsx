@@ -7,6 +7,7 @@ import { Button } from '../ui/Button.jsx'
 import { Card } from '../ui/Card.jsx'
 import { Countdown, useCountdown } from '../ui/Countdown.jsx'
 import { errorText } from '../net/messages.js'
+import { roundDeadline } from '../net/lobbyRules.js'
 import { useModeration } from './Moderation.jsx'
 import { RoundPlayers } from './RoundPlayers.jsx'
 
@@ -150,7 +151,7 @@ function QuestionCard({ questionId, answer, timeUp, onSend, index }) {
 export function Writing({ view, actions }) {
   const mod = useModeration()
   const round = view.round
-  const clock = useCountdown(round.endsAt, view.settings.roundSeconds)
+  const clock = useCountdown(roundDeadline(round, view.receivedAt), view.settings.roundSeconds)
   const mine = round.myQuestions ?? []
   const spectating = !!view.me?.spectating || mine.length === 0
 

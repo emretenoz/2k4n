@@ -120,7 +120,8 @@ export function useGame() {
     }
 
     const onState = (view) => {
-      if (view && typeof view === 'object') set({ view })
+      // receivedAt (local clock) lets the countdown use the server's msLeft, not the device clock.
+      if (view && typeof view === 'object') set({ view: { ...view, receivedAt: Date.now() } })
     }
 
     const onApproved = ({ code, sessionToken } = {}) => {

@@ -140,6 +140,10 @@ describe('Lobby', () => {
     for (const id of [host, ...ps.map((p) => p.id)]) {
       expect(lobby.viewFor(id, T0).round.myQuestions.length).toBe(2)
     }
+    // Remaining time comes from the server clock, so a device with a wrong clock still sees the right time.
+    expect(lobby.viewFor(host, T0).round.msLeft).toBe(60000)
+    expect(lobby.viewFor(host, T0 + 15000).round.msLeft).toBe(45000)
+    expect(lobby.viewFor(host, T0 + 70000).round.msLeft).toBe(0)
     const v = lobby.viewFor(host, T0)
     expect(v.round.total).toBe(6)
     expect(v.round.number).toBe(1)
