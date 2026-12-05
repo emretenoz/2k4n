@@ -59,8 +59,8 @@ root="$1"; backup="$2"; c="$3"; force="$4"
 [ -d "$root/app" ] || { echo "$root/app yok (ilk kurulum için deploy/bootstrap.sh)" >&2; exit 1; }
 [ -f "$root/compose.yaml" ] || { echo "$root/compose.yaml yok" >&2; exit 1; }
 # Not the 2k4n:current tag: Coolify's nightly cleanup may remove it. The running container's image is what matters.
-img=$(docker inspect -f '{{.Image}}' "$c" 2>/dev/null) || { echo "konteyner $c yok (ilk kurulum için deploy/bootstrap.sh)" >&2; exit 1; }
-docker image inspect "$img" >/dev/null 2>&1 || { echo "konteyner $c imajı ($img) yok" >&2; exit 1; }
+# (Its image may already be gone from the store too; the container keeps running, so only require the container.)
+docker inspect "$c" >/dev/null 2>&1 || { echo "konteyner $c yok (ilk kurulum için deploy/bootstrap.sh)" >&2; exit 1; }
 for leftover in "$root/app.new" "$root/app.old-tmp"; do
   [ ! -e "$leftover" ] || { echo "artık $leftover var; elle incele ve kaldır" >&2; exit 1; }
 done
